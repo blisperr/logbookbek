@@ -59,6 +59,31 @@ dialog form{display:flex;flex-direction:column;gap:.9rem}
 .search input[type=date]{flex:1;min-width:140px}
 .search button{flex:none}
 .loadmore{display:flex;justify-content:center;margin:1.6rem 0}
+
+:root{--b:#2f5d62}:root[data-t=dark]{--b:#7fb3b0}
+main{max-width:900px;padding-bottom:0}
+.search{margin:0 0 .25rem;justify-content:flex-end;gap:.4rem;flex-wrap:nowrap}
+.search input[type=search],.search input[type=date],.search button{font-size:.82rem;padding:.15rem .5rem;min-width:0;flex:0 1 auto;width:auto}
+.search input[type=search]{width:12rem}
+h2.day{position:sticky;top:calc(var(--hh,60px) + .4rem);z-index:20;margin:.8rem 0;pointer-events:none}
+h2.day button{pointer-events:auto;background:var(--pap);border-radius:99px;font-style:italic;color:var(--mut)}
+.entry,.entry:first-child{padding:.8rem 0}
+.entry h3,.rp h4{display:flex;align-items:baseline;gap:.5rem;margin:0;font-size:1.3rem}
+.nm{color:var(--acc);font-weight:700}.nm.B{color:var(--b)}
+.time{margin-left:auto;font:italic .75rem 'EB Garamond',serif;color:var(--mut);opacity:.75}
+.ticks{margin-left:0;align-self:center}.ticks.seen{color:var(--mut)}
+.entry p,.rp p{margin:.15rem 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.thread{margin:.5rem 0 0 .2rem;padding-left:.9rem;border-left:2px solid var(--ln)}
+.rp{padding:.35rem 0}.rp h4{font:700 1rem 'EB Garamond',serif}
+.hint{font-size:.88rem;font-style:italic;color:var(--mut)}.hint b{color:var(--acc)}
+.link{border:0;padding:.15rem 0;margin-right:1rem;font-size:.88rem;color:var(--mut);text-decoration:underline;text-underline-offset:3px}
+.unread{display:flex;align-items:center;gap:.6rem;color:var(--acc);font-size:.82rem;font-style:italic;scroll-margin-top:7rem}
+.unread:before,.unread:after{content:"";flex:1;border-top:1px solid currentColor}
+.rform{display:flex;gap:.4rem;margin-top:.3rem}.rform input{padding:.3rem .6rem}
+.composer{position:sticky;bottom:0;z-index:30;margin:1rem 0 0;padding:.6rem 0 calc(.8rem + env(safe-area-inset-bottom,0px));background:var(--bg);border-top:1px solid var(--ln);gap:.3rem}
+.composer textarea{min-height:2.8rem;height:2.8rem;max-height:40vh}.composer textarea:focus{height:7rem}
+.composer textarea:not(:placeholder-shown){height:7rem}
+#toast{bottom:11rem}
 </style>
 </head><body>
 
@@ -94,6 +119,16 @@ dialog form{display:flex;flex-direction:column;gap:.9rem}
   </div>
 </header>
 <main>
+  <div class="search">
+    <input type="search" id="searchText" placeholder="Search entries...">
+    <input type="date" id="searchDate" title="Jump to date" aria-label="Jump to date">
+    <button id="searchClear" title="Clear filters">Clear</button>
+  </div>
+
+  <div class="loadmore" id="loadMoreWrap" hidden>
+    <button id="loadMoreBtn">Load earlier entries</button>
+  </div>
+  <div id="entries"></div>
   <div class="composer">
     <p class="m">Writing as <b id="whoAmI" style="color:var(--acc);font-style:normal"></b></p>
     <textarea id="entryText" placeholder="What's on your mind today..."></textarea>
@@ -103,16 +138,6 @@ dialog form{display:flex;flex-direction:column;gap:.9rem}
     </div>
   </div>
 
-  <div class="search">
-    <input type="search" id="searchText" placeholder="Search entries...">
-    <input type="date" id="searchDate" title="Filter by date">
-    <button id="searchClear" title="Clear filters">Clear</button>
-  </div>
-
-  <div id="entries"></div>
-  <div class="loadmore" id="loadMoreWrap" hidden>
-    <button id="loadMoreBtn">Load earlier entries</button>
-  </div>
 </main>
 </div>
 
@@ -212,60 +237,140 @@ function otherWho(who){
 let allLoadedEntries = []; // full set loaded so far, newest first
 let currentFilter = {text:'', date:''};
 
+function isoDay(ts){
+  const d=new Date(ts);
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
 function applyFilter(list){
   let out = list;
   if(currentFilter.text){
     const q = currentFilter.text.toLowerCase();
     out = out.filter(e => e.text.toLowerCase().includes(q));
   }
-  if(currentFilter.date){
-    out = out.filter(e => {
-      const d = new Date(e.ts);
-      const iso = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-      return iso === currentFilter.date;
-    });
-  }
   return out;
 }
 
+const freshE=new Set(), freshR=new Set(), openT=new Set(), replying=new Set(), drafts={}, marking=new Set();
+let booted=false;
+
+function renderReply(r,me){
+  return `<div class="rp"${r.who!==me?` data-reply="${r.id}"`:''}><h4><span class="nm ${esc(r.who)}">${esc(NAMES[r.who]||r.who)}</span><span class="time">${esc(fmtTime(r.ts))}</span></h4><p>${esc(r.text)}</p></div>`;
+}
+
+function renderThread(e,me){
+  const all=e.replies, open=openT.has(e.id), shown=open?all:all.slice(0,2);
+  const news=all.filter(r=>freshR.has(r.id)).length;
+  const names=[...new Set(all.map(r=>r.who===me?'You':NAMES[r.who]||r.who))].join(' and ');
+  let h='';
+  if(all.length){
+    h+=`<div class="hint">${esc(names)} replied (${all.length})${news?` <b>${news} new</b>`:''}</div>`;
+    let lined=false;
+    for(const r of shown){
+      if(!lined && freshR.has(r.id)){ h+='<div class="unread">Unread replies</div>'; lined=true; }
+      h+=renderReply(r,me);
+    }
+  }
+  if(all.length>2){
+    const hidden=all.slice(2), n=hidden.filter(r=>freshR.has(r.id)).length;
+    h+=`<button class="link" data-act="toggle" aria-expanded="${open}">${open?'Collapse replies':`Show ${hidden.length} more${n?` (${n} new)`:''}`}</button>`;
+  }
+  h+=`<button class="link" data-act="reply">Reply</button>`;
+  if(replying.has(e.id)) h+=`<form class="rform"><input aria-label="Your reply" placeholder="Write a reply..." value="${esc(drafts[e.id]||'')}"><button class="pri">Send</button></form>`;
+  return all.length?`<div class="thread">${h}</div>`:h;
+}
+
 function renderEntries(){
-  const el = $('#entries');
-  const list = applyFilter(allLoadedEntries);
+  const el=$('#entries'), me=localStorage.getItem('lb_who');
+  const atEnd=innerHeight+scrollY>=document.body.scrollHeight-80;
+  const focused=document.activeElement?.closest?.('.rform')?.closest('.entry').dataset.id;
+  const list=applyFilter(allLoadedEntries).slice().sort((a,b)=>a.ts-b.ts);
   if(!list.length){
-    el.innerHTML = '<p class="empty">'+(currentFilter.text||currentFilter.date ? 'No entries match.' : 'No entries yet. Be the first to write something.')+'</p>';
+    el.innerHTML='<p class="empty">'+(currentFilter.text?'No entries match.':'No entries yet. Be the first to write something.')+'</p>';
     return;
   }
-  const me = localStorage.getItem('lb_who');
-  let html = '';
-  let lastDay = null;
   for(const e of list){
-    const dk = dayKey(e.ts);
-    if(dk !== lastDay){
-      html += `<h2>${esc(fmtDayHeading(e.ts))}</h2>`;
-      lastDay = dk;
-    }
-    const mine = e.who === me;
-    const other = otherWho(e.who);
-    const seen = Array.isArray(e.seenBy) && e.seenBy.includes(other);
-    let ticks = '';
-    if(mine){
-      const tipText = seen ? `Seen by ${esc(NAMES[other]||other)}` : 'Saved, not yet seen';
-      ticks = `<span class="ticks${seen?' seen':''}" tabindex="0">
-        ${seen
-          ? `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 12.5 4.5 4.5L15 9"/><path d="m10 12.5 4.5 4.5L22 9"/></svg>`
-          : `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L18 8"/></svg>`
-        }
-        <span class="tip">${esc(tipText)}</span>
-      </span>`;
-    }
-    html += `
-    <div class="entry">
-      <h3>${esc(NAMES[e.who]||e.who)} <span class="badge">${esc(fmtTime(e.ts))}</span>${ticks}</h3>
-      <p>${esc(e.text)}</p>
-    </div>`;
+    if(e.who!==me && !e.seenBy.includes(me)) freshE.add(e.id);
+    for(const r of e.replies) if(r.who!==me && !(e['seenR_'+me]||[]).includes(r.id)) freshR.add(r.id);
   }
-  el.innerHTML = html;
+  let html='', lastDay=null, lined=false;
+  for(const e of list){
+    const dk=dayKey(e.ts);
+    if(dk!==lastDay){
+      if(lastDay) html+='</section>';
+      html+=`<section data-day="${isoDay(e.ts)}"><h2 class="day"><button data-act="date">${esc(fmtDayHeading(e.ts))}</button></h2>`;
+      lastDay=dk;
+    }
+    if(!lined && freshE.has(e.id)){ html+='<div class="unread">Unread entries</div>'; lined=true; }
+    const other=otherWho(e.who), seen=e.seenBy.includes(other);
+    const ticks=e.who!==me?'':`<span class="ticks${seen?' seen':''}" tabindex="0"><svg viewBox="0 0 24 24" aria-hidden="true">${seen?'<path d="m3 12.5 4.5 4.5L15 9"/><path d="m10 12.5 4.5 4.5L22 9"/>':'<path d="m5 12.5 4.5 4.5L18 8"/>'}</svg><span class="tip">${seen?`Seen by ${esc(NAMES[other]||other)}`:'Saved, not yet seen'}</span></span>`;
+    html+=`<article class="entry" data-id="${e.id}"><div class="body"><h3><span class="nm ${esc(e.who)}">${esc(NAMES[e.who]||e.who)}</span><span class="time">${esc(fmtTime(e.ts))}</span>${ticks}</h3><p>${esc(e.text)}</p></div>${renderThread(e,me)}</article>`;
+  }
+  el.innerHTML=html+'</section>';
+  if(focused){ const i=el.querySelector(`[data-id="${focused}"] .rform input`); if(i) i.focus({preventScroll:true}); }
+  if(!booted){
+    booted=true;
+    const u=el.querySelector('.unread');
+    u?u.scrollIntoView():scrollTo(0,document.body.scrollHeight);
+  }else if(atEnd) scrollTo(0,document.body.scrollHeight);
+  watchSeen(el,me);
 }
+
+// mark as seen only once it has actually been on screen
+let io;
+function watchSeen(el,me){
+  io?.disconnect();
+  io=new IntersectionObserver(items=>items.forEach(it=>{
+    const t=it.target;
+    clearTimeout(t._t);
+    if(!it.isIntersecting) return;
+    t._t=setTimeout(async()=>{
+      if(!t.isConnected || document.hidden) return;
+      const id=t.closest('.entry').dataset.id, r=t.dataset.reply, key=r||id;
+      if(marking.has(key)) return;
+      marking.add(key);
+      try{
+        await fs.updateDoc(fs.doc(db,'entries',id), r?{['seenR_'+me]:fs.arrayUnion(r)}:{seenBy:fs.arrayUnion(me)});
+        const e=allLoadedEntries.find(x=>x.id===id), f=r?'seenR_'+me:'seenBy';
+        if(e) e[f]=[...(e[f]||[]), r||me];
+      }catch(err){ console.error(err); marking.delete(key); }
+    },800);
+  }),{threshold:.5});
+  const find=id=>allLoadedEntries.find(e=>e.id===id);
+  el.querySelectorAll('.entry').forEach(a=>{
+    const e=find(a.dataset.id);
+    if(e.who!==me && !e.seenBy.includes(me)) io.observe(a.querySelector('.body'));
+    a.querySelectorAll('[data-reply]').forEach(n=>{ if(!(e['seenR_'+me]||[]).includes(n.dataset.reply)) io.observe(n); });
+  });
+}
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden && booted) renderEntries(); });
+
+$('#entries').addEventListener('click',ev=>{
+  const act=ev.target.closest('[data-act]')?.dataset.act;
+  if(!act) return;
+  if(act==='date'){ try{ $('#searchDate').showPicker(); }catch{ $('#searchDate').focus(); } return; }
+  const id=ev.target.closest('.entry').dataset.id;
+  const set=act==='toggle'?openT:replying;
+  set.has(id)?set.delete(id):set.add(id);
+  renderEntries();
+  if(act==='reply') $(`[data-id="${id}"] .rform input`)?.focus();
+});
+$('#entries').addEventListener('input',ev=>{ drafts[ev.target.closest('.entry').dataset.id]=ev.target.value; });
+$('#entries').addEventListener('submit',async ev=>{
+  ev.preventDefault();
+  const id=ev.target.closest('.entry').dataset.id, text=(drafts[id]||'').trim();
+  if(!text) return;
+  const r={id:Date.now().toString(36)+Math.random().toString(36).slice(2,7), who:localStorage.getItem('lb_who'), text, ts:Date.now()};
+  delete drafts[id]; replying.delete(id); openT.add(id);
+  try{
+    await fs.updateDoc(fs.doc(db,'entries',id),{replies:fs.arrayUnion(r)});
+    const e=allLoadedEntries.find(x=>x.id===id);
+    if(e && !e.replies.some(x=>x.id===r.id)) e.replies=[...e.replies,r];
+  }catch(err){
+    console.error(err); drafts[id]=text; replying.add(id); toast('Could not send the reply.');
+  }
+  renderEntries();
+});
+new ResizeObserver(()=>document.documentElement.style.setProperty('--hh',$('header').offsetHeight+'px')).observe($('header'));
 
 let db, fs, personRecordCache = null;
 let entriesCol, lastDoc = null, hasMore = false;
@@ -312,7 +417,6 @@ function watchLatestPage(){
     if(!lastDoc) hasMore = snap.docs.length === PAGE_SIZE;
     $('#loadMoreWrap').hidden = !hasMore;
     renderEntries();
-    markSeen(freshTop);
   }, err=>{
     console.error(err);
     toast("Couldn't load entries — check Firestore rules.");
@@ -326,20 +430,11 @@ function docToEntry(d){
     who: v.who,
     text: v.text,
     ts: v.ts && v.ts.toMillis ? v.ts.toMillis() : (v.ts || Date.now()),
-    seenBy: v.seenBy || []
+    seenBy: v.seenBy || [],
+    replies: v.replies || [],
+    seenR_A: v.seenR_A || [],
+    seenR_B: v.seenR_B || []
   };
-}
-
-async function markSeen(list){
-  const me = localStorage.getItem('lb_who');
-  if(!me) return;
-  for(const e of list){
-    if(e.who !== me && !(e.seenBy||[]).includes(me)){
-      try{
-        await fs.updateDoc(fs.doc(db, 'entries', e.id), { seenBy: fs.arrayUnion(me) });
-      }catch(err){ console.error(err); }
-    }
-  }
 }
 
 async function loadMore(){
@@ -356,7 +451,9 @@ async function loadMore(){
     if(snap.docs.length) lastDoc = snap.docs[snap.docs.length-1];
     hasMore = snap.docs.length === PAGE_SIZE;
     $('#loadMoreWrap').hidden = !hasMore;
+    const h=document.body.scrollHeight, y=scrollY;
     renderEntries();
+    scrollTo(0, y+document.body.scrollHeight-h);
   }catch(err){
     console.error(err);
     toast('Could not load more.');
@@ -412,6 +509,7 @@ $('#postBtn').addEventListener('click', async ()=>{
   try{
     await fs.addDoc(entriesCol, {who, text, ts: fs.serverTimestamp(), seenBy: []});
     $('#entryText').value='';
+    scrollTo(0, document.body.scrollHeight);
     toast('Entry added.');
   }catch(err){
     console.error(err);
@@ -422,6 +520,8 @@ $('#postBtn').addEventListener('click', async ()=>{
 
 $('#signOutBtn').addEventListener('click', ()=>{
   localStorage.removeItem('lb_who');
+  booted=false; [freshE,freshR,openT,replying,marking].forEach(x=>x.clear());
+  Object.keys(drafts).forEach(k=>delete drafts[k]);
   $('#appView').hidden = true;
   $('#gateView').hidden = false;
   updateGateSub();
@@ -436,9 +536,16 @@ $('#searchText').addEventListener('input', e=>{
     renderEntries();
   }, 200);
 });
-$('#searchDate').addEventListener('change', e=>{
-  currentFilter.date = e.target.value;
-  renderEntries();
+$('#searchDate').addEventListener('change', async e=>{
+  const day=e.target.value;
+  if(!day) return;
+  while(hasMore && !allLoadedEntries.some(x=>isoDay(x.ts)<day)){
+    const n=allLoadedEntries.length;
+    await loadMore();
+    if(allLoadedEntries.length===n) break;
+  }
+  const t=[...document.querySelectorAll('section[data-day]')].find(x=>x.dataset.day>=day);
+  t ? t.scrollIntoView() : toast('Nothing on or after that date.');
 });
 $('#searchClear').addEventListener('click', ()=>{
   currentFilter = {text:'', date:''};
