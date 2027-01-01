@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f4eee2" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#15110e" media="(prefers-color-scheme:dark)">
+<title>Logbook</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<script>document.documentElement.dataset.t=localStorage.th||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light')</script>
+<style>
+:root{--bg:#f4eee2;--pap:#eae1ce;--ink:#2b2621;--mut:#7b6f61;--ln:#d8cdb7;--acc:#6a1b2b;--sh:0 1px 2px #2b262122,0 8px 18px -10px #2b262166;color-scheme:light}
+:root[data-t=dark]{--bg:#15110e;--pap:#201a15;--ink:#e9e0d0;--mut:#a09482;--ln:#352b21;--acc:#c4626f;--sh:0 1px 2px #0008,0 10px 24px -10px #000;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.6 'EB Garamond',Garamond,Georgia,serif;transition:padding-bottom .3s}
+a{color:inherit;text-decoration-color:var(--ln);text-underline-offset:3px}a:hover{color:var(--acc)}
+h1,h2,h3,.ti,.big{font-family:'Cormorant Garamond','EB Garamond',Georgia,serif;font-weight:600;line-height:1.1;letter-spacing:-.01em}
+h1{font-size:2.6rem;margin:1.2rem 0 1rem}
+h2{font-size:1.05rem;margin:2.2rem 0 .8rem;padding-top:0;border-top:0;color:var(--mut);font-style:italic;font-weight:500;text-align:center}
+.m{color:var(--mut);font-style:italic;font-size:.92rem}.m span+span{margin-left:.8rem}
+header{position:sticky;top:0;z-index:40;background:var(--bg);display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 2.2rem;max-width:1120px;margin:0 auto;padding:1rem 1.5rem .75rem;border-bottom:1px solid var(--ln)}
+nav{display:flex;flex-wrap:wrap;gap:.2rem 1.5rem;flex:1}
+.hc{display:flex;gap:.25rem;margin-left:auto}
+main{max-width:760px;margin:0 auto;padding:1rem 1.5rem calc(4rem + var(--sp,0px))}
+button,.btn{font:inherit;font-size:.92rem;cursor:pointer;background:none;color:inherit;border:1px solid var(--ln);padding:.2rem .85rem;border-radius:2px;transition:background .2s,border-color .2s}
+button:hover{border-color:var(--acc)}button:disabled{opacity:.4;cursor:default}.pri{background:var(--acc);border-color:var(--acc);color:var(--bg)}
+textarea,input{font:inherit;font-size:1rem;background:transparent;color:inherit;border:1px solid var(--ln);padding:.6rem .7rem;border-radius:2px;width:100%}
+textarea{min-height:7rem;resize:vertical;font-family:'EB Garamond',serif}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.ib{display:inline-grid;place-items:center;width:2.25rem;height:2.25rem;padding:0;border:0;border-radius:50%;color:var(--mut);transition:color .2s,background .2s,transform .15s}
+.ib:hover{color:var(--acc);background:var(--pap)}.ib svg{transition:transform .3s}
+:root[data-t=dark] .s-moon,:root:not([data-t=dark]) .s-sun{display:none}
+svg{width:1.25rem;height:1.25rem;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.entry{padding:1.4rem 0;border-bottom:1px solid var(--ln)}
+.entry:first-child{padding-top:0}
+.entry h3{font-style:normal;font-weight:600;font-size:1.05rem;margin:0 0 .25rem;display:flex;align-items:center;gap:.5rem}
+.badge{font-style:italic;font-size:.85rem;color:var(--acc);border:1px solid var(--ln);border-radius:2px;padding:0 .5rem}
+.entry p{margin:.5rem 0 0;white-space:pre-wrap}
+.ticks{display:inline-flex;align-items:center;margin-left:auto;color:var(--mut);position:relative;cursor:default}
+.ticks svg{width:1.1rem;height:1.1rem}
+.ticks.seen{color:var(--acc)}
+.ticks .tip{position:absolute;bottom:calc(100% + .4rem);right:0;background:var(--ink);color:var(--bg);font:italic .8rem/1.3 'EB Garamond',serif;padding:.35rem .6rem;border-radius:2px;white-space:nowrap;opacity:0;transform:translateY(4px);transition:.15s;pointer-events:none}
+.ticks:hover .tip{opacity:1;transform:none}
+.composer{margin:1.6rem 0 2.4rem;display:flex;flex-direction:column;gap:.7rem}
+.composer .row{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap}
+#toast{position:fixed;left:50%;bottom:1.4rem;transform:translate(-50%,2rem);background:var(--ink);color:var(--bg);padding:.5rem 1.2rem;border-radius:2px;opacity:0;transition:.3s;pointer-events:none;z-index:99}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+.gate{max-width:420px;margin:14vh auto 0;text-align:center;padding:0 1.5rem}
+.gate h1{font-size:2.2rem}
+.gate form{display:flex;flex-direction:column;gap:1rem;margin-top:1.5rem}
+.who{display:flex;gap:.6rem;justify-content:center;margin:1rem 0 1.5rem}
+.who button{flex:1;padding:.6rem}
+.who button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--bg)}
+.empty{color:var(--mut);font-style:italic;padding:2rem 0;text-align:center}
+[hidden]{display:none!important}
+dialog{background:var(--bg);color:var(--ink);border:1px solid var(--ln);max-width:420px;padding:1.6rem;border-radius:2px}
+dialog::backdrop{background:#0008}
+dialog form{display:flex;flex-direction:column;gap:.9rem}
+.acts{display:flex;justify-content:flex-end;gap:.6rem;margin-top:.4rem}
+.search{display:flex;gap:.6rem;flex-wrap:wrap;margin:1rem 0 .5rem}
+.search input[type=search]{flex:2;min-width:160px}
+.search input[type=date]{flex:1;min-width:140px}
+.search button{flex:none}
+.loadmore{display:flex;justify-content:center;margin:1.6rem 0}
+</style>
+</head><body>
+
+<div id="gateView" class="gate">
+  <h1>Logbook</h1>
+  <p class="m" id="gateSub">A shared journal, just between the two of you.</p>
+  <form id="gateForm">
+    <div class="who" id="whoPick">
+      <button type="button" data-who="A" aria-pressed="true"></button>
+      <button type="button" data-who="B" aria-pressed="false"></button>
+    </div>
+    <input type="password" id="pw" placeholder="Password" autocomplete="off" required>
+    <button type="submit" class="pri" id="gateSubmit">Enter</button>
+    <p class="m" id="gateMsg"></p>
+  </form>
+</div>
+
+<div id="appView" hidden>
+<header>
+  <span class="ti" style="font-size:1.3rem">Logbook</span>
+  <nav></nav>
+  <div class="hc">
+    <button class="ib" data-a="theme" title="Toggle theme" aria-label="Toggle theme">
+      <svg class="s-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>
+      <svg class="s-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>
+    </button>
+    <button class="ib" id="pwBtn" title="Change password" aria-label="Change password">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+    </button>
+    <button class="ib" id="signOutBtn" title="Not you? Switch person" aria-label="Switch person">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+    </button>
+  </div>
+</header>
+<main>
+  <div class="composer">
+    <p class="m">Writing as <b id="whoAmI" style="color:var(--acc);font-style:normal"></b></p>
+    <textarea id="entryText" placeholder="What's on your mind today..."></textarea>
+    <div class="row">
+      <span class="m" id="composerMsg"></span>
+      <button class="pri" id="postBtn">Add entry</button>
+    </div>
+  </div>
+
+  <div class="search">
+    <input type="search" id="searchText" placeholder="Search entries...">
+    <input type="date" id="searchDate" title="Filter by date">
+    <button id="searchClear" title="Clear filters">Clear</button>
+  </div>
+
+  <div id="entries"></div>
+  <div class="loadmore" id="loadMoreWrap" hidden>
+    <button id="loadMoreBtn">Load earlier entries</button>
+  </div>
+</main>
+</div>
+
+<dialog id="pwDialog">
+  <h2 style="border:0;margin-top:0">Change password</h2>
+  <form id="pwForm">
+    <input type="password" id="curPw" placeholder="Current password" autocomplete="off" required>
+    <input type="password" id="newPw" placeholder="New password" autocomplete="off" required minlength="4">
+    <input type="password" id="newPw2" placeholder="Confirm new password" autocomplete="off" required minlength="4">
+    <p class="m" id="pwMsg"></p>
+    <div class="acts">
+      <button type="button" id="pwCancel">Cancel</button>
+      <button type="submit" class="pri">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" role="status" popover="manual"></div>
+
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ======== CONFIGURE BEFORE PUBLISHING ======== */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyCu50QPrP2VpRNkY7EXm3Dc5f865umxdJ0",
+  authDomain: "logbookbek.firebaseapp.com",
+  projectId: "logbookbek",
+  appId: "1:790683271870:web:6d6f258f63f9ee5c2354ef"
+};
+const NAMES = { A: "Sardorbek", B: "Maqsadjon" };
+const PAGE_SIZE = 20;
+/* =============================================== */
+
+$('#whoPick button[data-who=A]').textContent = NAMES.A;
+$('#whoPick button[data-who=B]').textContent = NAMES.B;
+
+let toastT;
+function toast(m){const e=$('#toast');e.textContent=m;clearTimeout(toastT);try{if(e.matches(':popover-open'))e.hidePopover();e.showPopover()}catch{}void e.offsetWidth;e.classList.add('on');toastT=setTimeout(()=>{e.classList.remove('on');setTimeout(()=>{try{e.hidePopover()}catch{}},350)},2800)}
+
+document.addEventListener('click',e=>{if(e.target.closest('[data-a=theme]')){const de=document.documentElement;de.dataset.t=localStorage.th=de.dataset.t=='dark'?'light':'dark'}});
+
+$('#whoPick').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-who]');if(!b)return;
+  $('#whoPick').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));
+  updateGateSub();
+});
+
+function updateGateSub(){
+  const who = $('#whoPick').querySelector('[aria-pressed=true]').dataset.who;
+  $('#pw').value='';
+  $('#gateMsg').textContent='';
+  if(personRecordCache && personRecordCache[who]){
+    $('#gateSub').textContent = 'Welcome back, enter your password.';
+    $('#gateSubmit').textContent = 'Enter';
+  } else {
+    $('#gateSub').textContent = "First time — set a password for yourself.";
+    $('#gateSubmit').textContent = 'Set password & enter';
+  }
+}
+
+// --- password hashing (SHA-256, salted) — client-side only, keeps a plain password out of Firestore ---
+async function hashPw(pw, salt){
+  const enc = new TextEncoder().encode(salt + ':' + pw);
+  const buf = await crypto.subtle.digest('SHA-256', enc);
+  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+function randomSalt(){
+  const a = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(a).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+
+// --- date / time formatting (to the minute) ---
+function fmtTime(ts){
+  return new Date(ts).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
+}
+function dayKey(ts){
+  const d=new Date(ts);
+  return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();
+}
+function fmtDayHeading(ts){
+  const d=new Date(ts), now=new Date();
+  const dKey=dayKey(ts), tKey=dayKey(now.getTime());
+  const yest=new Date(now); yest.setDate(yest.getDate()-1);
+  if(dKey===tKey) return 'Today';
+  if(dKey===dayKey(yest.getTime())) return 'Yesterday';
+  return d.toLocaleDateString(undefined,{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+}
+
+function otherWho(who){
+  return who==='A' ? 'B' : 'A';
+}
+
+// --- rendering ---
+// entries: array of {id, who, text, ts, seenBy: [..]}, newest first
+let allLoadedEntries = []; // full set loaded so far, newest first
+let currentFilter = {text:'', date:''};
+
+function applyFilter(list){
+  let out = list;
+  if(currentFilter.text){
+    const q = currentFilter.text.toLowerCase();
+    out = out.filter(e => e.text.toLowerCase().includes(q));
+  }
+  if(currentFilter.date){
+    out = out.filter(e => {
+      const d = new Date(e.ts);
+      const iso = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+      return iso === currentFilter.date;
+    });
+  }
+  return out;
+}
+
+function renderEntries(){
+  const el = $('#entries');
+  const list = applyFilter(allLoadedEntries);
+  if(!list.length){
+    el.innerHTML = '<p class="empty">'+(currentFilter.text||currentFilter.date ? 'No entries match.' : 'No entries yet. Be the first to write something.')+'</p>';
+    return;
+  }
+  const me = localStorage.getItem('lb_who');
+  let html = '';
+  let lastDay = null;
+  for(const e of list){
+    const dk = dayKey(e.ts);
+    if(dk !== lastDay){
+      html += `<h2>${esc(fmtDayHeading(e.ts))}</h2>`;
+      lastDay = dk;
+    }
+    const mine = e.who === me;
+    const other = otherWho(e.who);
+    const seen = Array.isArray(e.seenBy) && e.seenBy.includes(other);
+    let ticks = '';
+    if(mine){
+      const tipText = seen ? `Seen by ${esc(NAMES[other]||other)}` : 'Saved, not yet seen';
+      ticks = `<span class="ticks${seen?' seen':''}" tabindex="0">
+        ${seen
+          ? `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 12.5 4.5 4.5L15 9"/><path d="m10 12.5 4.5 4.5L22 9"/></svg>`
+          : `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L18 8"/></svg>`
+        }
+        <span class="tip">${esc(tipText)}</span>
+      </span>`;
+    }
+    html += `
+    <div class="entry">
+      <h3>${esc(NAMES[e.who]||e.who)} <span class="badge">${esc(fmtTime(e.ts))}</span>${ticks}</h3>
+      <p>${esc(e.text)}</p>
+    </div>`;
+  }
+  el.innerHTML = html;
+}
+
+let db, fs, personRecordCache = null;
+let entriesCol, lastDoc = null, hasMore = false;
+
+async function initFirebase(){
+  const [{initializeApp}, mod] =
+    await Promise.all([
+      import('https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js'),
+      import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js')
+    ]);
+  fs = mod;
+  const app = initializeApp(FIREBASE_CONFIG);
+  db = fs.getFirestore(app);
+  entriesCol = fs.collection(db, 'entries');
+}
+
+async function loadPeople(){
+  const snap = await fs.getDocs(fs.collection(db, 'people'));
+  const rec = {};
+  snap.forEach(d=> rec[d.id] = d.data());
+  personRecordCache = rec;
+  return rec;
+}
+
+// live watch on the most recent page only, so new entries + seen-status changes show instantly.
+// Older pages fetched via loadMore() are kept in a separate map and merged in on every render,
+// so the live top-page snapshot never has to guess which ids are "older".
+let olderEntries = new Map(); // id -> entry, everything fetched by loadMore()
+let unsubLive = null;
+function watchLatestPage(){
+  if(unsubLive) unsubLive();
+  const q = fs.query(entriesCol, fs.orderBy('ts', 'desc'), fs.limit(PAGE_SIZE));
+  unsubLive = fs.onSnapshot(q, snap=>{
+    const freshTop = snap.docs.map(docToEntry);
+    const freshIds = new Set(freshTop.map(e=>e.id));
+    // drop any older-page entries that are now duplicated by the live top page
+    for(const id of freshIds) olderEntries.delete(id);
+    const older = [...olderEntries.values()].sort((a,b)=>b.ts-a.ts);
+    allLoadedEntries = [...freshTop, ...older];
+    if(snap.docs.length && !lastDoc){
+      // only set lastDoc from the live page if we haven't paginated yet
+      lastDoc = snap.docs[snap.docs.length-1];
+    }
+    if(!lastDoc) hasMore = snap.docs.length === PAGE_SIZE;
+    $('#loadMoreWrap').hidden = !hasMore;
+    renderEntries();
+    markSeen(freshTop);
+  }, err=>{
+    console.error(err);
+    toast("Couldn't load entries — check Firestore rules.");
+  });
+}
+
+function docToEntry(d){
+  const v = d.data();
+  return {
+    id: d.id,
+    who: v.who,
+    text: v.text,
+    ts: v.ts && v.ts.toMillis ? v.ts.toMillis() : (v.ts || Date.now()),
+    seenBy: v.seenBy || []
+  };
+}
+
+async function markSeen(list){
+  const me = localStorage.getItem('lb_who');
+  if(!me) return;
+  for(const e of list){
+    if(e.who !== me && !(e.seenBy||[]).includes(me)){
+      try{
+        await fs.updateDoc(fs.doc(db, 'entries', e.id), { seenBy: fs.arrayUnion(me) });
+      }catch(err){ console.error(err); }
+    }
+  }
+}
+
+async function loadMore(){
+  if(!lastDoc) return;
+  $('#loadMoreBtn').disabled = true;
+  try{
+    const q = fs.query(entriesCol, fs.orderBy('ts','desc'), fs.startAfter(lastDoc), fs.limit(PAGE_SIZE));
+    const snap = await fs.getDocs(q);
+    const fetched = snap.docs.map(docToEntry);
+    fetched.forEach(e => olderEntries.set(e.id, e));
+    const existingIds = new Set(allLoadedEntries.map(e=>e.id));
+    allLoadedEntries = [...allLoadedEntries, ...fetched.filter(e=>!existingIds.has(e.id))]
+      .sort((a,b)=>b.ts-a.ts);
+    if(snap.docs.length) lastDoc = snap.docs[snap.docs.length-1];
+    hasMore = snap.docs.length === PAGE_SIZE;
+    $('#loadMoreWrap').hidden = !hasMore;
+    renderEntries();
+  }catch(err){
+    console.error(err);
+    toast('Could not load more.');
+  }
+  $('#loadMoreBtn').disabled = false;
+}
+$('#loadMoreBtn').addEventListener('click', loadMore);
+
+$('#gateForm').addEventListener('submit', async e=>{
+  e.preventDefault();
+  const who = $('#whoPick').querySelector('[aria-pressed=true]').dataset.who;
+  const pw = $('#pw').value;
+  $('#gateSubmit').disabled = true;
+  try{
+    if(!db) await initFirebase();
+    if(!personRecordCache) await loadPeople();
+    const rec = personRecordCache[who];
+    if(!rec){
+      const salt = randomSalt();
+      const hash = await hashPw(pw, salt);
+      await fs.setDoc(fs.doc(db, 'people', who), {salt, hash});
+      personRecordCache[who] = {salt, hash};
+      toast('Password set.');
+    } else {
+      const hash = await hashPw(pw, rec.salt);
+      if(hash !== rec.hash){
+        $('#gateMsg').textContent = 'Wrong password.';
+        $('#gateSubmit').disabled = false;
+        return;
+      }
+    }
+    localStorage.setItem('lb_who', who);
+    enterApp(who);
+  }catch(err){
+    console.error(err);
+    $('#gateMsg').textContent = "Couldn't reach the logbook — try again.";
+  }
+  $('#gateSubmit').disabled = false;
+});
+
+function enterApp(who){
+  $('#gateView').hidden = true;
+  $('#appView').hidden = false;
+  $('#whoAmI').textContent = NAMES[who] || who;
+  watchLatestPage();
+}
+
+$('#postBtn').addEventListener('click', async ()=>{
+  const who = localStorage.getItem('lb_who');
+  const text = $('#entryText').value.trim();
+  if(!text) return;
+  $('#postBtn').disabled = true;
+  try{
+    await fs.addDoc(entriesCol, {who, text, ts: fs.serverTimestamp(), seenBy: []});
+    $('#entryText').value='';
+    toast('Entry added.');
+  }catch(err){
+    console.error(err);
+    toast('Could not save — try again.');
+  }
+  $('#postBtn').disabled = false;
+});
+
+$('#signOutBtn').addEventListener('click', ()=>{
+  localStorage.removeItem('lb_who');
+  $('#appView').hidden = true;
+  $('#gateView').hidden = false;
+  updateGateSub();
+});
+
+// --- search ---
+let searchDebounce;
+$('#searchText').addEventListener('input', e=>{
+  clearTimeout(searchDebounce);
+  searchDebounce = setTimeout(()=>{
+    currentFilter.text = e.target.value.trim();
+    renderEntries();
+  }, 200);
+});
+$('#searchDate').addEventListener('change', e=>{
+  currentFilter.date = e.target.value;
+  renderEntries();
+});
+$('#searchClear').addEventListener('click', ()=>{
+  currentFilter = {text:'', date:''};
+  $('#searchText').value='';
+  $('#searchDate').value='';
+  renderEntries();
+});
+
+// --- change password dialog ---
+$('#pwBtn').addEventListener('click', ()=>{
+  $('#pwMsg').textContent='';
+  $('#pwForm').reset();
+  $('#pwDialog').showModal();
+});
+$('#pwCancel').addEventListener('click', ()=> $('#pwDialog').close());
+$('#pwForm').addEventListener('submit', async e=>{
+  e.preventDefault();
+  const who = localStorage.getItem('lb_who');
+  const cur = $('#curPw').value, n1 = $('#newPw').value, n2 = $('#newPw2').value;
+  if(n1 !== n2){ $('#pwMsg').textContent = "New passwords don't match."; return }
+  const rec = personRecordCache[who];
+  const curHash = await hashPw(cur, rec.salt);
+  if(curHash !== rec.hash){ $('#pwMsg').textContent = 'Current password is wrong.'; return }
+  try{
+    const salt = randomSalt();
+    const hash = await hashPw(n1, salt);
+    await fs.setDoc(fs.doc(db, 'people', who), {salt, hash});
+    personRecordCache[who] = {salt, hash};
+    $('#pwDialog').close();
+    toast('Password changed.');
+  }catch(err){
+    console.error(err);
+    $('#pwMsg').textContent = "Couldn't save — try again.";
+  }
+});
+
+// --- resume remembered identity ---
+(async function boot(){
+  const who = localStorage.getItem('lb_who');
+  if(who){
+    try{
+      await initFirebase();
+      await loadPeople();
+      enterApp(who);
+      return;
+    }catch(err){ console.error(err) }
+  }
+  initFirebase().then(loadPeople).then(updateGateSub).catch(()=>{});
+})();
+</script>
+</body></html>
